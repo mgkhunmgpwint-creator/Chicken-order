@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ကြက်ကြော် Delivery MVP</title>
+  <style>
+    body { font-family: sans-serif; max-width: 540px; margin: 16px auto; padding: 0 14px; background: #fafafa; color: #222; }
+    h2 { margin-bottom: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .item { background: #fff; border: 2px solid #e5e5e5; border-radius: 12px; padding: 8px; cursor: pointer; text-align: center; }
+    .item.active { border-color: #d9381e; background: #fff5f3; }
+    .item img { width: 100%; height: 90px; object-fit: cover; border-radius: 8px; background: #eee; }
+    .name { font-weight: 700; margin-top: 6px; font-size: 13px; }
+    .price { color: #d9381e; font-weight: 700; font-size: 13px; margin-top: 2px; }
+    .panel { background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 14px; margin-top: 14px; }
+    label { display: block; margin-top: 10px; font-weight: 600; font-size: 14px; }
+    input, select, button { width: 100%; padding: 10px; margin-top: 6px; box-sizing: border-box; border-radius: 8px; font-size: 14px; }
+    input, select { border: 1px solid #ccc; background: #fff; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row input { margin-top: 6px; }
+    .row button { width: auto; white-space: nowrap; padding: 10px 12px; background: #333; color: #fff; border: none; cursor: pointer; }
+    .box { background: #f4f4f4; padding: 10px; border-radius: 8px; margin-top: 12px; font-size: 14px; line-height: 1.6; }
+    .confirm { background: #d9381e; color: #fff; border: none; font-weight: 700; margin-top: 14px; cursor: pointer; }
+    .status { margin-top: 10px; font-size: 13px; color: #444; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <h2> ကြက်ကြော် မီနူး (၅ မျိုး)</h2>
+  <div class="grid" id="menuGrid"></div>
+
+  <div class="panel">
+    <label>ရပ်ကွက် (ပို့ခ - အိမ်ရောက် ငွေသား)</label>
+    <select id="zone">
+      <option value="1000">ရပ်ကွက် A (ပို့ခ 1,000 ကျပ်)</option>
+      <option value="1500">ရပ်ကွက် B (ပို့ခ 1,500 ကျပ်)</option>
+      <option value="2000">ရပ်ကွက် C (ပို့ခ 2,000 ကျပ်)</option>
+    </select>
+
+    <label>ဖုန်းနံပါတ်</label>
+    <input id="phone" type="tel" placeholder="09..." />
+
+    <label>Location (GPS)</label>
+    <div class="row">
+      <input id="loc" type="text" placeholder="Map link / လိပ်စာ" readonly />
+      <button type="button" onclick="getLoc()">GPS ယူမယ်</button>
+    </div>
+
+    <label>ငွေလွှဲပြေစာ (Screenshot)</label>
+    <input id="slip" type="file" accept="image/*" />
+
+    <div class="box" id="summary"></div>
+    <button type="button" class="confirm" onclick="confirmOrder()">Confirm (Order တင်မယ်)</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <script>
+    // ====== ကိုယ့် Bot Info (စမ်းပြီးရင် @BotFather မှာ /revoke နဲ့ Token အသစ်ပြန်ထုတ်ပါ) ======
+    const BOT_TOKEN = "9090586163:AAHqKxLfX88Cq46DV-KprlA6gT8pHk4c2Nw";
+    const CHAT_ID = "2019392685";
+    // Optional: CORS မပိတ်တဲ့ ကိုယ့် Cloudflare Worker / Apps Script URL ရှိရင် ထည့်ပါ
+    const PROXY_URL = "";
+
+    const menus = [
+      { id: 1, name: "ကြက်တောင်ပံကြော် (၃ ချောင်း)", price: 4500, img: "https://placehold.co/300x180?text=Wing" },
+      { id: 2, name: "ကြက်ပေါင်ကြော် (၂ တုံး)", price: 5000, img: "https://placehold.co/300x180?text=Drumstick" },
+      { id: 3, name: "Combo ၄ တုံး", price: 9500, img: "https://placehold.co/300x180?text=Combo+4" },
+      { id: 4, name: "Spicy Box", price: 11000, img: "https://placehold.co/300x180?text=Spicy" },
+      { id: 5, name: "Family Box", price: 16000, img: "https://placehold.co/300x180?text=Family" }
+    ];
+
+    let selected = menus[0];
+    const grid = document.getElementById("menuGrid");
+
+    menus.forEach((m, i) => {
+      const card = document.createElement("div");
+      card.className = "item" + (i === 0 ? " active" : "");
+      card.innerHTML = `<img src="${m.img}" alt="${m.name}"><div class="name">${m.name}</div><div class="price">${m.price.toLocaleString()} ကျပ်</div>`;
+      card.onclick = () => {
+        document.querySelectorAll(".item").forEach(el => el.classList.remove("active"));
+        card.classList.add("active");
+        selected = m;
+        renderSummary();
+      };
+      grid.appendChild(card);
+    });
+
+    function renderSummary() {
+      const fee = Number(document.getElementById("zone").value);
+      document.getElementById("summary").innerHTML =
+        `ရွေးထားတာ: <b>${selected.name}</b><br>` +
+        `ကြက်ကြော်ဖိုး (ကြိုရှင်း): <b>${selected.price.toLocaleString()} ကျပ်</b><br>` +
+        `ပို့ခ (အိမ်ရောက် COD): <b>${fee.toLocaleString()} ကျပ်</b>`;
+    }
+    document.getElementById("zone").onchange = renderSummary;
+    renderSummary();
+
+    function getLoc() {
+      if (!navigator.geolocation) return alert("ဒီ Browser မှာ GPS မရပါ။");
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude, longitude } = pos.coords;
+          document.getElementById("loc").value = `https://maps.google.com/?q=${latitude},${longitude}`;
+        },
+        () => alert("Location Permission ခွင့်ပြုပေးပါ။")
+      );
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.type = "triangle";
+        osc.frequency.value = 880;
+        osc.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => osc.stop(), 350);
+      } catch (_) {}
+    }
+
+    function buildMessage(phone, loc, zoneText, deliveryFee, slipName) {
+      return (
+        ` အော်ဒါအသစ် ဝင်ပါပြီ!\n` +
+        `\n` +
+        ` မီနူး: ${selected.name}\n` +
+        ` ကြက်ကြော်ဖိုး (ကြိုရှင်း): ${selected.price.toLocaleString()} ကျပ်\n` +
+        ` ပို့ခ (အိမ်ရောက် COD): ${deliveryFee.toLocaleString()} ကျပ် (${zoneText})\n` +
+        ` ဖုန်း: ${phone}\n` +
+        ` Location: ${loc || "GPS မယူထားပါ"}\n` +
+        ` Slip File: ${slipName}`
+      );
+    }
+
+    async function confirmOrder() {
+      const phone = document.getElementById("phone").value.trim();
+      const loc = document.getElementById("loc").value.trim();
+      const slip = document.getElementById("slip").files[0];
+      const zoneSelect = document.getElementById("zone");
+      const zoneText = zoneSelect.options[zoneSelect.selectedIndex].text;
+      const deliveryFee = Number(zoneSelect.value);
+      const statusEl = document.getElementById("status");
+
+      if (!phone) return alert("ဖုန်းနံပါတ် ထည့်ပါ။");
+      if (!slip) return alert("ငွေလွှဲပြေစာ ပုံတင်ပါ။");
+
+      const msg = buildMessage(phone, loc, zoneText, deliveryFee, slip.name);
+      statusEl.textContent = "Telegram ဆီ ပို့နေပါတယ်...";
+
+      const formData = new FormData();
+      formData.append("chat_id", CHAT_ID);
+      formData.append("photo", slip);
+      formData.append("caption", msg);
+
+      const endpoint = PROXY_URL
+        ? PROXY_URL
+        : `https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`;
+
+      try {
+        const res = await fetch(endpoint, { method: "POST", body: formData });
+        const data = await res.json().catch(() => ({}));
+
+        if (res.ok && (data.ok === undefined || data.ok === true)) {
+          playBeep();
+          statusEl.textContent = " Telegram ဆီ ရောက်သွားပါပြီ!";
+          alert("Order အတည်ပြုပြီးပါပြီ!");
+          return;
+        }
+        statusEl.textContent = " Telegram Error: " + (data.description || res.status);
+        alert("Telegram ပို့မရပါ: " + (data.description || res.status));
+      } catch (err) {
+        // OneCompiler iframe / Network block ဖြစ်ရင် Telegram share link နဲ့ ဖွင့်ပေးမယ်
+        const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(loc || "No GPS")}&text=${encodeURIComponent(msg)}`;
+        statusEl.innerHTML =
+          " Browser/Iframe ကနေ တိုက်ရိုက်ပို့လို့ မရပါ။ " +
+          `<a href="${tgUrl}" target="_blank" rel="noopener">Telegram ဖြင့် ပို့ရန် နှိပ်ပါ</a> (Slip ပုံကို တွဲပို့ပါ)`;
+        alert("Network/CORS ပိတ်နေလို့ Direct မရပါ။ အောက်က Link ကနေ Telegram ဖွင့်ပြီး ပို့လိုက်ပါ။");
+      }
+    }
+  </script>
+</body>
+</html>
