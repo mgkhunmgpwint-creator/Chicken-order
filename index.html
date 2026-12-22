@@ -110,7 +110,7 @@
       input.value = "";
       alert("GPS မရပါ (" + err.code + "): " + err.message);
     },
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    enableHighAccuracy: false, timeout: 30000, maximumAge: 60000 }
   );
 }
 
