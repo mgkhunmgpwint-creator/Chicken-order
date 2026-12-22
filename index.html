@@ -105,6 +105,16 @@
     (pos) => {
       const { latitude, longitude } = pos.coords;
       input.value = `https://maps.google.com/?q=${latitude},${longitude}`;
+  function getLoc() {
+  const input = document.getElementById("loc");
+  if (!navigator.geolocation) {
+    return alert("ဒီ Browser မှာ GPS မရပါ။ Map link ကို ကိုယ်တိုင်ထည့်ပါ။");
+  }
+  input.value = "Location ရှာနေသည်...";
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude } = pos.coords;
+      input.value = `https://maps.google.com/?q=${latitude},${longitude}`;
     },
     (err) => {
       input.value = "";
@@ -113,6 +123,7 @@
     { enableHighAccuracy: false, timeout: 30000, maximumAge: 60000 }
   );
 }
+
 
 
     function playBeep() {
